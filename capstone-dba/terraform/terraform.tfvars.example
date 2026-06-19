@@ -1,0 +1,10 @@
+owner            = "labuser"
+allowed_ssh_cidr = "203.0.113.10/32"
+
+environment             = "lab"
+location                = "eastus"
+admin_username          = "azureuser"
+postgres_admin_username = "pgadmin"
+postgres_database_name  = "finbridge"
+vm_size                 = "Standard_B2s"
+postgres_max_connections = 25
