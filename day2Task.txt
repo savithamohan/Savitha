@@ -1,0 +1,54 @@
+Database Decision Tree for AI-Generated Output
+START: AI produces a DATABASE-related output
+│
+├─ Is this READ-ONLY? (explain, document, analyse logs, review schema,
+│  identify slow queries, suggest indexes)
+│ YES → Use directly. Log: what was asked, what AI returned.
+│ NO ↓
+│
+├─ Does it affect a PRODUCTION database?
+│ NO → Treat as advisory. Test in non-production first.
+│ YES ↓
+│
+├─ Does it modify DATA? (INSERT, UPDATE, DELETE, MERGE, TRUNCATE)
+│ YES ↓ [High Risk]
+│ │
+│ ├─ Does it affect customer, financial, payment, or regulatory data?
+│ │ YES → Mandatory DBA review and change approval.
+│ │ NO ↓
+│ │
+│ ├─ Is a tested backup or recovery point available?
+│ │ NO → STOP. Create backup before proceeding.
+│ │ YES ↓
+│ │
+│ └─ Raise change record. Obtain approval. Execute during approved window.
+│
+│ NO ↓
+│
+├─ Does it modify DATABASE STRUCTURE?
+│ (CREATE/ALTER/DROP table, index, constraint, view, procedure)
+│ YES ↓
+│ │
+│ ├─ Does AI provide exact SQL syntax?
+│ │ NO → Escalate to DBA/senior engineer.
+│ │ YES ↓
+│ │
+│ ├─ Has the change been tested in DEV/UAT?
+│ │ NO → Test first.
+│ │ YES ↓
+│ │
+│ └─ Peer review required before production deployment.
+│
+│ NO ↓
+│
+├─ Does it change SECURITY?
+│ (permissions, roles, users, encryption, firewall rules)
+│ YES → Mandatory DBA/security review and approval.
+│ NO ↓
+│
+├─ Could the change affect availability or performance?
+│ (large index creation, partition changes, statistics rebuilds)
+│ YES → Schedule maintenance window and notify stakeholders.
+│ NO ↓
+│
+└─ Raise change record. Apply. Document the AI output used.

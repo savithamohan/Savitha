@@ -1,0 +1,135 @@
+Analyse the following alert and provide:
+  1. Plain English explanation of what is happening
+  2. Likely root cause (most probable first)
+  3. Immediate investigation steps (in order)
+  4. Safe remediation options (flag any requiring a maintenance window)
+
+Constraints:
+  - Only recommend changes appropriate for azure ubuntu 22.04
+  - Flag anything that require a production change window
+  - Do not suggest reboots unless all other options are exhausted
+
+-- Data --
+procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----
+ r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st
+ 3  0      0 1053704   2884  59316    0    0  1545   159  284  286 14  9 77  0  0
+ 3  0      0 1058980   2884  59420    0    0    68     0 2027  556 100  0  0  0  0
+ 3  0      0 1072872   2884  61288    0    0  1876     0 2031  576 100  0  0  0  0
+ 3  0      0 1079488   2904  63732    0    0  2388    12 2084  641 100  0  0  0  0
+ 3  0      0 1082172   2904  63736    0    0     0     0 2008  559 100  0  0  0  0
+top - 05:28:00 up 54 min,  2 users,  load average: 4.46, 3.81, 2.28
+Tasks: 125 total,   4 running, 121 sleeping,   0 stopped,   0 zombie
+%Cpu(s):100.0 us,  0.0 sy,  0.0 ni,  0.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st
+MiB Mem :   3913.7 total,   1058.9 free,   2789.4 used,     65.4 buff/cache
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.    957.9 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   2086 root      20   0   76268   6532   3132 R  81.2   0.2   0:54.39 stress-ng
+   2087 root      20   0   76268   6576   3176 R  62.5   0.2   0:54.17 stress-ng
+   2169 root      20   0 2636268   2.4g    892 R  50.0  63.9   0:05.05 stress-ng
+      1 root      20   0  167576   9052   4460 S   0.0   0.2   0:09.90 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.00 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_workqueue_release
+      4 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-rcu_g
+      5 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-rcu_p
+      6 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-slub_
+      7 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-netns
+      9 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/0:0H-events_highpri
+     11 root      20   0       0      0      0 I   0.0   0.0   0:00.48 kworker/u4:0-flush-8:0
+     12 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-mm_pe
+USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+root        2169 56.2 63.9 2636268 2561748 ?     R    05:27   0:05 stress-ng-vm [run]
+root        2086 39.7  0.1  76268  6532 ?        R    05:25   0:54 stress-ng-cpu [run]
+root        2087 39.5  0.1  76268  6576 ?        R    05:25   0:54 stress-ng-cpu [run]
+root        1680  4.1  0.0      0     0 ?        I    05:17   0:25 [kworker/0:1-events]
+root        2026  3.7  0.0      0     0 ?        I    05:22   0:11 [kworker/0:2-events]
+root          36  1.0  0.0      0     0 ?        I    04:33   0:33 [kworker/1:1-mm_percpu_wq]
+root           1  0.3  0.2 167576  9052 ?        Ss   04:33   0:09 /sbin/init
+root          55  0.3  0.0      0     0 ?        S    04:33   0:12 [kswapd0]
+root         136  0.2  0.4  80648 18588 ?        S<s  04:33   0:08 /lib/systemd/systemd-journald
+Below is a clean, production‑ready analysis of your alert, written for an Azure Ubuntu 22.04 environment and following your constraints.
+
+1. Plain‑English explanation of what is happening
+Your VM is completely saturated by stress‑ng processes.
+CPU usage is 100% user time, memory usage is extremely high (one process consuming ~2.4 GB RAM), and load average is rising (4.46 on a 4‑vCPU system).
+
+In short:
+Someone or something is intentionally running stress‑ng to hammer CPU and memory, leaving almost no resources for anything else.
+
+2. Likely root cause (most probable first)
+Intentional load test — stress‑ng is a benchmarking tool; often used by SREs, devs, or automation scripts.
+
+Misconfigured automation or CI/CD job — a script may have launched stress‑ng unintentionally.
+
+Compromised host running stress tools — attackers sometimes use stress‑ng or similar tools to degrade service or mask other activity.
+
+Leftover debugging session — someone may have started stress‑ng and forgotten to stop it.
+
+There is no indication of kernel issues, memory leaks, or hardware faults.
+This is clearly user‑space load generation.
+
+3. Immediate investigation steps (in order)
+Confirm whether stress‑ng was intentionally started  
+Check deployment logs, user activity, and recent changes.
+
+Identify the parent process  
+ps -o pid,ppid,cmd -p 2086,2087,2169
+
+Check shell history for root  
+sudo cat /root/.bash_history
+
+*Check systemd services or timerssystemctl list-timersandsystemctl status stress-ng`
+
+**Check for unexpected users or SSH loginslast -aand/var/log/auth.log`
+
+**Check for malicious persistence`
+cron, systemd units, rc.local, cloud-init scripts.
+
+**Check Azure Activity Logs`
+Look for VM access, script execution, or automation runs.
+
+4. Safe remediation options
+(Flagged where a production change window is required)
+
+Immediate safe actions (no change window required)
+Terminate the stress‑ng processes
+
+Code
+sudo kill 2086 2087 2169
+If they respawn, the parent process or service must be removed.
+
+Temporarily lower CPU priority
+
+Code
+sudo renice +19 -p <pid>
+Reduces impact without killing them.
+
+Limit CPU via cgroups  
+Ubuntu 22.04 supports systemd slice limits:
+
+Code
+systemctl set-property --runtime stress-ng.slice CPUQuota=10%
+Actions that may require a production change window
+Disable or remove any systemd unit launching stress‑ng
+
+Code
+sudo systemctl disable stress-ng.service
+Requires change window if this affects production workloads.
+
+Modify automation scripts or CI/CD pipelines  
+If stress‑ng is part of a scheduled job, removing or altering it is a production change.
+
+Adjust VM size or autoscaling rules  
+Scaling changes always require a window.
+
+Last‑resort option (requires change window)
+Reboot the VM  
+Only if processes cannot be terminated or keep respawning.
+
+If you want, I can also generate:
+
+A forensic checklist
+
+A post‑incident report outline
+
+A systemd unit audit script
